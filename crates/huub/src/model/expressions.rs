@@ -29,6 +29,7 @@ use crate::{
 		NO_REASON, Nogood,
 		circuit::Circuit,
 		cumulative::{Cumulative, CumulativePropagator},
+		difference_logic::{DifferenceLogicConstraint, DifferenceLogicModel},
 		disjunctive::{Disjunctive, DisjunctivePropagator},
 		int_abs::IntAbsBounds,
 		int_array_minimum::IntArrayMinimumBounds,
@@ -540,6 +541,72 @@ impl Model {
 			None => {}
 		}
 		self.post_constraint(formula).map(|_| ())
+	}
+
+	/// TODO documentation
+	#[builder(finish_fn = post)]
+	pub fn sequence_with_setup(
+		&mut self,
+		start_times: Vec<View<IntVal>>,
+		durations: Vec<IntVal>,
+		makespan: View<IntVal>,
+		setup_times: Vec<Vec<IntVal>>,
+	) -> Result<(), Nogood<View<bool>>> {
+		assert_eq!(
+			start_times.len(),
+			durations.len(),
+			"sequence_with_setup must be given the same number of start times and durations."
+		);
+		assert_eq!(
+			start_times.len(),
+			setup_times.len(),
+			"sequence_with_setup must be given the same number of start times and setup_times vectors."
+		);
+		assert!(
+			setup_times
+				.iter()
+				.all(|setup| setup.len() == start_times.len() + 1),
+			"sequence_with_setup must be given setup_times vectors of the same length as the number of start times plus one."
+		);
+		assert!(
+			durations.iter().all(|&dur| dur >= 0),
+			"sequence_with_setup cannot be given any negative durations."
+		);
+		let dummy_start = self.new_int_decision(0..=start_times.len() as IntVal); // TODO actually fixed to 0...
+		let circuit_vars = (0..=start_times.len())
+			.map(|_| self.new_int_decision(0..=start_times.len() as IntVal))
+			.collect_vec();
+		let mut diff_component = DifferenceLogicModel::new(self); // TODO add specific mode parameter here...
+		for i in 0..=start_times.len() {
+			for j in 0..=start_times.len() {
+				if i == j {
+					continue;
+				}
+				let x = if i == 0 {
+					dummy_start
+				} else {
+					start_times[i - 1]
+				};
+				let y = if j == 0 { makespan } else { start_times[j - 1] };
+				let dur = if i == 0 { 0 } else { durations[i - 1] };
+				let setup = if j == 0 { 0 } else { setup_times[j - 1][i] };
+				let diff_constraint = DifferenceLogicConstraint::recognise(
+					self,
+					&[x, -y],
+					LinComparator::LessEq,
+					-dur - setup,
+					Some(Reification::ImpliedBy(circuit_vars[i].eq(j as IntVal))),
+				)
+				.unwrap(); // TODO version of recognise that does not fail
+				diff_component.add(self, diff_constraint);
+			}
+		}
+		self.circuit(circuit_vars)
+			.offset(0)
+			.maybe_no_cycle_propagation(Some(true))
+			.maybe_scc_propagation(Some(true))
+			.post()?;
+		self.post_constraint(diff_component).map(|_| ())
 	}
 
 	/// Create a `table` constraint that enforces that given list of integer

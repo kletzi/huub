@@ -1031,7 +1031,7 @@ where
 					self.cur_max(ctx, n),
 					self.pi[n]
 				)
-					.as_str(),
+				.as_str(),
 			);
 			for &e in self.active_out[n].iter(ctx) {
 				let edge = &self.edges[e];
@@ -1040,7 +1040,7 @@ where
 						"\"{:?}\" -> \"{:?}\" [label=\"{:?} ({:?})\"]\n",
 						n, edge.to, edge.val, edge.bool_dcn
 					)
-						.as_str(),
+					.as_str(),
 				);
 			}
 			for i in self.open_out[n].open_indices(ctx) {
@@ -1051,7 +1051,7 @@ where
 						"\"{:?}\" -> \"{:?}\" [label=\"{:?} ({:?})\"]\n",
 						n, edge.to, edge.val, edge.bool_dcn
 					)
-						.as_str(),
+					.as_str(),
 				);
 			}
 		}

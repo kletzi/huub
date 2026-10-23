@@ -1104,7 +1104,7 @@ impl Constraint<Model> for DifferenceLogicModel {
 				self.graph.to_dot(ctx, self.node_active.clone())
 			);
 			self.initialize(ctx)?;
-			self.assignment_lb(ctx)?;
+			//self.assignment_lb(ctx)?;
 		} else {
 			for &e in &new_edges {
 				if self.graph.edges[e].bool_dcn.is_none() {

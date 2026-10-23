@@ -247,6 +247,8 @@ pub enum ConstraintIdent {
 	Regular,
 	/// "huub_seq_precede_chain_int"
 	SeqPrecedeChainInt,
+	/// "huub_sequence_with_setup"
+	SequenceWithSetup,
 	/// "set_in"
 	SetIn,
 	/// "huub_subcircuit"
@@ -583,6 +585,7 @@ impl ConstraintIdent {
 			Self::IntPow => "int_pow",
 			Self::IntTimes => "int_times",
 			Self::Regular => "huub_regular",
+			Self::SequenceWithSetup => "huub_sequence_with_setup",
 			Self::SeqPrecedeChainInt => "huub_seq_precede_chain_int",
 			Self::SetIn => "set_in",
 			Self::SetInReif => "set_in_reif",
@@ -631,6 +634,7 @@ impl TryFrom<&str> for ConstraintIdent {
 			"huub_disjunctive_strict" => Ok(Self::DisjuctiveStrict),
 			"huub_regular" => Ok(Self::Regular),
 			"huub_seq_precede_chain_int" => Ok(Self::SeqPrecedeChainInt),
+			"huub_sequence_with_setup" => Ok(Self::SequenceWithSetup),
 			"huub_subcircuit" => Ok(Self::Subcircuit),
 			"huub_table_int" => Ok(Self::TableInt),
 			"huub_value_precede_chain_int" => Ok(Self::ValuePrecedeChain),
@@ -2130,6 +2134,38 @@ impl<'a> FznModelBuilder<'a> {
 						.maybe_edge_finding_propagation(edge_finding)
 						.maybe_not_last_propagation(not_last)
 						.maybe_detectable_precedence_propagation(detectable_precedence)
+						.post()?;
+				}
+				ConstraintIdent::SequenceWithSetup => {
+					let [starts, durations, makespan, setups] = c.args.as_slice() else {
+						return num_args_err(4);
+					};
+					let start_times: Vec<_> = self
+						.arg_array(starts)?
+						.iter()
+						.map(|l| self.lit_int(l))
+						.try_collect()?;
+					let durations = self
+						.arg_array(durations)?
+						.iter()
+						.map(|l| self.par_int(l))
+						.try_collect()?;
+					let makespan = self.arg_int(makespan)?;
+					let setup_times_flat: Vec<_> = self
+						.arg_array(setups)?
+						.iter()
+						.map(|l| self.par_int(l))
+						.try_collect()?;
+					let setup_times: Vec<Vec<_>> = setup_times_flat
+						.chunks_exact(start_times.len() + 1)
+						.map(|chunk| chunk.to_vec())
+						.collect();
+					self.prb
+						.sequence_with_setup()
+						.start_times(start_times)
+						.durations(durations)
+						.makespan(makespan)
+						.setup_times(setup_times)
 						.post()?;
 				}
 				ConstraintIdent::Regular => {
